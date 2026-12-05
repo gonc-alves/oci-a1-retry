@@ -1,0 +1,51 @@
+name: OCI A1 Capacity Retry
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'    # every 15 minutes
+  workflow_dispatch:           # allows manual "Run workflow" button
+
+jobs:
+  retry-apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install OCI CLI
+        run: |
+          curl -sL https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh | bash
+          export PATH=$PATH:$HOME/bin
+
+      - name: Configure OCI
+        run: |
+          mkdir -p ~/.oci
+          echo "${{ secrets.OCI_PRIVATE_KEY }}" > ~/.oci/oci_api_key.pem
+          echo "[DEFAULT]" > ~/.oci/config
+          echo "user=${{ secrets.OCI_USER_OCID }}" >> ~/.oci/config
+          echo "fingerprint=${{ secrets.OCI_FINGERPRINT }}" >> ~/.oci/config
+          echo "tenancy=${{ secrets.OCI_TENANCY_OCID }}" >> ~/.oci/config
+          echo "region=${{ secrets.OCI_REGION }}" >> ~/.oci/config
+          echo "key_file=~/.oci/oci_api_key.pem" >> ~/.oci/config
+
+      - name: Check stack state & retry if needed
+        run: |
+          export PATH=$PATH:$HOME/bin
+          STATE=$(oci resource-manager stack get \
+            --stack-id ${{ secrets.OCI_STACK_ID }} \
+            --query 'data.state' --raw-output)
+
+          if [ "$STATE" = "SUCCEEDED" ]; then
+            echo "Stack already succeeded. Nothing to do."
+            exit 0
+          fi
+
+          if [ "$STATE" = "IN_PROGRESS" ]; then
+            echo "Apply job still running. Skipping."
+            exit 0
+          fi
+
+          echo "Stack state is $STATE. Triggering new apply..."
+          oci resource-manager job create-apply-job \
+            --stack-id ${{ secrets.OCI_STACK_ID }} \
+            --execution-plan-strategy AUTO_APPROVED
+
