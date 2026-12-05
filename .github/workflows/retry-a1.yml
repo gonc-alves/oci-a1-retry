@@ -13,7 +13,7 @@ jobs:
 
       - name: Install OCI CLI
         run: |
-          curl -sL https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh | bash
+          bash -c "$(curl -L https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh)" -- --accept-all-defaults
           export PATH=$PATH:$HOME/bin
 
       - name: Configure OCI
