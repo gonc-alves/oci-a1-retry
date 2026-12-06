@@ -37,22 +37,24 @@ jobs:
 
           echo "Created Job ID: $JOB_ID"
 
-          oci resource-manager job get \
-            --job-id "$JOB_ID" \
-            --wait-for-state SUCCEEDED \
-            --wait-for-state FAILED
+          while true; do
+            STATE=$(oci resource-manager job get \
+              --job-id "$JOB_ID" \
+              --query 'data."lifecycle-state"' \
+              --raw-output)
 
-          STATE=$(oci resource-manager job get \
-            --job-id "$JOB_ID" \
-            --query 'data."lifecycle-state"' \
-            --raw-output)
+            echo "Current job status: $STATE"
 
-          echo "OCI Job finished with state: $STATE"
+            if [ "$STATE" = "SUCCEEDED" ]; then
+              echo "OCI Job succeeded!"
+              break
+            elif [ "$STATE" = "FAILED" ] || [ "$STATE" = "CANCELED" ]; then
+              echo "Apply failed (likely out of capacity). Will retry on next schedule."
+              exit 1
+            fi
 
-          if [ "$STATE" != "SUCCEEDED" ]; then
-            echo "Apply failed (likely out of capacity). Will retry on next schedule."
-            exit 1
-          fi
+            sleep 15
+          done
 
       - name: Disable Workflow Once Instance is Created
         if: success()
