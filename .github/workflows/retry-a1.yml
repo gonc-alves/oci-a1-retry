@@ -8,39 +8,37 @@ on:
 permissions:
   actions: write # Required to disable the workflow
 
+env:
+  OCI_CLI_USER: ${{ secrets.OCI_USER_OCID }}
+  OCI_CLI_FINGERPRINT: ${{ secrets.OCI__FINGERPRINT }}
+  OCI_CLI_TENANCY: ${{ secrets.OCI_TENANCY_OCID }}
+  OCI_CLI_REGION: ${{ secrets.OCI_REGION }}
+  OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_PRIVATE_KEY }}
+
 jobs:
   apply-stack:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger OCI Stack Apply Job
-        uses: oracle-actions/run-oci-cli-command@v1
+        id: apply-job
+        uses: oracle-actions/run-oci-cli-command@v1.3.2
         with:
-          command: |
-            JOB_ID=$(oci resource-manager job create-apply-job \
-              --stack-id "${{ secrets.OCI_STACK_ID }}" \
-              --execution-plan-strategy AUTO_APPROVED \
-              --wait-for-state SUCCEEDED \
-              --wait-for-state FAILED \
-              --query "data.id" \
-              --raw-output)
+          command: >-
+            resource-manager job create-apply-job
+            --stack-id "${{ secrets.OCI_STACK_OCID }}"
+            --execution-plan-strategy AUTO_APPROVED
+            --wait-for-state SUCCEEDED
+            --wait-for-state FAILED
+          query: 'data."lifecycle-state"'
 
-            STATE=$(oci resource-manager job get \
-              --job-id "$JOB_ID" \
-              --query "data.\"lifecycle-state\"" \
-              --raw-output)
-
-            echo "Job $JOB_ID finished with state: $STATE"
-
-            if [ "$STATE" != "SUCCEEDED" ]; then
-              echo "Apply failed (likely out of capacity). Will retry on next schedule."
-              exit 1
-            fi
-        env:
-          OCI_CLI_USER: ${{ secrets.OCI_USER_OCID }}
-          OCI_CLI_FINGERPRINT: ${{ secrets.OCI__FINGERPRINT }}
-          OCI_CLI_TENANCY: ${{ secrets.OCI_TENANCY_OCID }}
-          OCI_CLI_REGION: ${{ secrets.OCI_REGION }}
-          OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_PRIVATE_KEY }}
+      - name: Verify Job Succeeded
+        run: |
+          STATE="${{ steps.apply-job.outputs.raw_output }}"
+          echo "OCI Job finished with state: $STATE"
+          if [ "$STATE" != "SUCCEEDED" ]; then
+            echo "Apply failed (likely out of capacity). Will retry on next schedule."
+            exit 1
+          fi
 
       - name: Disable Workflow Once Instance is Created
         if: success()
