@@ -10,7 +10,7 @@ permissions:
 
 env:
   OCI_CLI_USER: ${{ secrets.OCI_USER_OCID }}
-  OCI_CLI_FINGERPRINT: ${{ secrets.OCI__FINGERPRINT }}
+  OCI_CLI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
   OCI_CLI_TENANCY: ${{ secrets.OCI_TENANCY_OCID }}
   OCI_CLI_REGION: ${{ secrets.OCI_REGION }}
   OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_PRIVATE_KEY }}
